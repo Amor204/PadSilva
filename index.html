@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Worship Pad Studio - Full Screen</title>
+
+<style>
+/* RESET E FULL SCREEN */
+html, body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden; /* Remove rolagem */
+}
+
+body {
+    background: radial-gradient(circle at top, #0b1020, #05060a);
+    font-family: 'Segoe UI', Arial, sans-serif;
+    color: #d7fff7;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between; /* Distribui o conteúdo no ecrã todo */
+    padding: 10px;
+    box-sizing: border-box;
+}
+
+/* HEADER */
+header {
+    flex: 0 1 auto;
+}
+
+h1 {
+    margin: 5px 0;
+    font-size: clamp(1.2rem, 5vw, 2rem); /* Tamanho adaptável */
+    font-weight: 600;
+    letter-spacing: 2px;
+    color: #00ffd5;
+    text-shadow: 0 0 20px #00ffd5;
+}
+
+p {
+    margin: 0;
+    opacity: 0.6;
+    font-size: 12px;
+}
+
+/* CONTROLOS */
+.controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 15px;
+    margin: 10px 0;
+    flex-wrap: wrap;
+    flex: 0 1 auto;
+}
+
+select, input[type="range"] {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(0,255,213,0.3);
+    color: #00ffd5;
+    padding: 8px;
+    border-radius: 10px;
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+}
+
+/* GRID ADAPTÁVEL */
+.container {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    flex: 1 1 auto; /* Faz a grid crescer para ocupar o espaço */
+    max-width: 1000px;
+    width: 100%;
+    margin: auto;
+    padding: 5px;
+}
+
+/* BOTÕES */
+button {
+    width: 100%;
+    height: 100%; /* Ocupa o espaço da célula da grid */
+    min-height: 60px;
+    border-radius: 12px;
+    border: 1px solid rgba(0,255,213,0.2);
+    background: linear-gradient(145deg, rgba(255,255,255,0.05), rgba(0,0,0,0.3));
+    color: #bfffea;
+    font-size: clamp(12px, 3vw, 16px);
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+}
+
+button:active {
+    transform: scale(0.95);
+}
+
+/* ATIVO */
+.active {
+    background: linear-gradient(45deg, #00ffd5, #008cff);
+    color: #000;
+    box-shadow: 0 0 30px rgba(0,255,213,0.4);
+    border: none;
+}
+
+/* BATERIA */
+.drum-section {
+    flex: 0 1 auto;
+    margin-top: 10px;
+}
+
+.drum {
+    border: 1px solid rgba(255,200,0,0.3);
+    color: #ffd36b;
+    height: 70px; /* Bateria um pouco menor que as notas */
+}
+
+h2 {
+    font-size: 16px;
+    margin: 5px 0;
+    color: #00ffd5;
+    text-transform: uppercase;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>🎛️ WORSHIP PAD STUDIO</h1>
+    <p>Silva Costa | 943143747</p>
+</header>
+
+<div class="controls">
+    <select id="soundType">
+        <option value="pad">WARM PAD</option>
+        <option value="strings">SOFT STRINGS</option>
+    </select>
+
+    <select id="octave">
+        <option value="-1">-1 OCT</option>
+        <option value="0" selected>0 OCT</option>
+        <option value="1">+1 OCT</option>
+    </select>
+
+    <div style="display:flex; align-items:center; gap:8px;">
+        <label style="color:#00ffd5; font-size:12px;">VOL</label>
+        <input id="volume" type="range" min="0" max="1" step="0.1" value="0.8">
+    </div>
+</div>
+
+<div class="container" id="notes"></div>
+
+<div class="drum-section">
+    <h2>DRUM KIT PRO</h2>
+    <div class="container" style="grid-template-columns: repeat(6, 1fr); max-width: 100%; height: auto;">
+        <button class="drum" onclick="kick()">KICK</button>
+        <button class="drum" onclick="snare()">SNARE</button>
+        <button class="drum" onclick="hihat()">HIHAT</button>
+        <button class="drum" onclick="openHat()">OPEN</button>
+        <button class="drum" onclick="crash()">CRASH</button>
+        <button class="drum" onclick="tom()">TOM</button>
+    </div>
+</div>
+
+<script>
+const notes={
+ "DO":261.63,"DO#":277.18,"RE":293.66,"RE#":311.13,
+ "MI":329.63,"FA":349.23,"FA#":369.99,"SOL":392.00,
+ "SOL#":415.30,"LA":440.00,"LA#":466.16,"SI":493.88
+};
+
+let ctx=null;
+let current=null,currentBtn=null;
+
+const container=document.getElementById("notes");
+
+Object.keys(notes).forEach(n=>{
+ let b=document.createElement("button");
+ b.innerText=n;
+ b.onclick=()=>toggle(n,b);
+ container.appendChild(b);
+});
+
+function initAudio(){
+    if(!ctx) ctx = new (window.AudioContext||window.webkitAudioContext)();
+}
+
+function getFreq(n){
+ let oct=parseInt(document.getElementById("octave").value);
+ return notes[n]*Math.pow(2,oct);
+}
+
+function vol(){ return parseFloat(document.getElementById("volume").value); }
+
+function toggle(n,b){
+ initAudio();
+ if(current&&currentBtn===b){stop();return;}
+ stop();
+ let f=getFreq(n);
+ let type=document.getElementById("soundType").value;
+ current=(type==="pad")?pad(f):strings(f);
+ currentBtn=b;
+ b.classList.add("active");
+}
+
+function stop(){
+ if(current){
+  current.gain.gain.linearRampToValueAtTime(0,ctx.currentTime+0.4);
+  setTimeout(()=>current.osc.forEach(o=>o.stop()),400);
+ }
+ if(currentBtn)currentBtn.classList.remove("active");
+ current=null;
+}
+
+function pad(f){
+ let gain=ctx.createGain();
+ let filter=ctx.createBiquadFilter();
+ filter.type="lowpass";
+ filter.frequency.value=700;
+ gain.gain.setValueAtTime(0,ctx.currentTime);
+ gain.gain.linearRampToValueAtTime(vol()*1.2,ctx.currentTime+1.2);
+ let osc=[];
+ for(let i=0;i<5;i++){
+  let o=ctx.createOscillator();
+  o.type="sawtooth";
+  o.frequency.value=f+(i*1.3);
+  o.connect(filter);
+  o.start();
+  osc.push(o);
+ }
+ filter.connect(gain);
+ gain.connect(ctx.destination);
+ return {osc,gain};
+}
+
+function strings(f){
+ let gain=ctx.createGain();
+ gain.gain.setValueAtTime(0,ctx.currentTime);
+ gain.gain.linearRampToValueAtTime(vol(),ctx.currentTime+0.8);
+ let o=ctx.createOscillator();
+ o.type="triangle";
+ o.frequency.value=f;
+ o.connect(gain);
+ gain.connect(ctx.destination);
+ o.start();
+ return {osc:[o],gain};
+}
+
+function kick(){
+ initAudio();
+ let o=ctx.createOscillator();
+ let g=ctx.createGain();
+ o.frequency.setValueAtTime(180,ctx.currentTime);
+ o.frequency.exponentialRampToValueAtTime(35,ctx.currentTime+0.12);
+ g.gain.setValueAtTime(vol()*2,ctx.currentTime);
+ g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+0.35);
+ o.connect(g);
+ g.connect(ctx.destination);
+ o.start();
+ o.stop(ctx.currentTime+0.35);
+}
+
+function snare(){initAudio(); noise(0.35,1.5);}
+function hihat(){initAudio(); noise(0.06,0.8);}
+function openHat(){initAudio(); noise(0.25,1.2);}
+function crash(){initAudio(); noise(1.2,2.0);}
+
+function tom(){
+ initAudio();
+ let o=ctx.createOscillator();
+ let g=ctx.createGain();
+ o.frequency.value=110;
+ g.gain.setValueAtTime(vol()*1.5,ctx.currentTime);
+ g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+0.5);
+ o.connect(g);
+ g.connect(ctx.destination);
+ o.start();
+ o.stop(ctx.currentTime+0.5);
+}
+
+function noise(t,mul){
+ let buffer=ctx.createBuffer(1,44100,44100);
+ let data=buffer.getChannelData(0);
+ for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1;
+ let n=ctx.createBufferSource();
+ n.buffer=buffer;
+ let g=ctx.createGain();
+ g.gain.setValueAtTime(vol()*mul,ctx.currentTime);
+ g.gain.exponentialRampToValueAtTime(0.01,ctx.currentTime+t);
+ n.connect(g);
+ g.connect(ctx.destination);
+ n.start();
+}
+</script>
+
+</body>
+</html>
